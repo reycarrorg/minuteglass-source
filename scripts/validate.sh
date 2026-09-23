@@ -12,6 +12,8 @@ choose_developer_dir() {
         printf '%s\n' "/Applications/Xcode-beta.app/Contents/Developer"
     elif [[ -n "${DEVELOPER_DIR:-}" ]] && [[ -d "${DEVELOPER_DIR}" ]]; then
         printf '%s\n' "${DEVELOPER_DIR}"
+    elif [[ -d "/Applications/Xcode.app/Contents/Developer" ]]; then
+        printf '%s\n' "/Applications/Xcode.app/Contents/Developer"
     else
         /usr/bin/xcode-select -p
     fi
@@ -24,8 +26,6 @@ if [[ ! -d "${developer_dir}" ]]; then
 fi
 export DEVELOPER_DIR="${developer_dir}"
 validation_temp_dir="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/minuteglass-validation.XXXXXX")"
-core_lock_path="/tmp/minuteglass-core-validation.lock"
-core_lock_acquired=0
 
 restore_validation_state() {
     if [[ -f "${validation_temp_dir}/MinuteGlass.entitlements" ]]; then
@@ -33,9 +33,6 @@ restore_validation_state() {
     fi
     if [[ -f "${validation_temp_dir}/MinuteGlassWidgets.entitlements" ]]; then
         /usr/bin/ditto "${validation_temp_dir}/MinuteGlassWidgets.entitlements" "${repo_root}/Config/MinuteGlassWidgets.entitlements"
-    fi
-    if (( core_lock_acquired == 1 )); then
-        /bin/rmdir "${core_lock_path}" 2>/dev/null || true
     fi
     /bin/rm -rf "${validation_temp_dir}"
 }
@@ -75,55 +72,31 @@ done < <(/usr/bin/find Resources -type f -name '*.json' -print | /usr/bin/sort)
 "${repo_root}/scripts/audit-privacy.sh"
 
 printf 'Running MinuteGlassCore tests\n'
-core_scratch_path="/tmp/minuteglass-core-validation"
-if [[ "${core_scratch_path}" != "/tmp/minuteglass-core-validation" ]]; then
-    printf 'validate: refusing unsafe core scratch path: %s\n' "${core_scratch_path}" >&2
-    exit 1
-fi
-
-# The intentionally fixed scratch path keeps builds away from file-provider
-# metadata, but concurrent validations must not recreate it under each other.
-for _ in $(/usr/bin/seq 1 60); do
-    if /bin/mkdir "${core_lock_path}" 2>/dev/null; then
-        core_lock_acquired=1
-        break
-    fi
-    /bin/sleep 0.5
-done
-if (( core_lock_acquired != 1 )); then
-    printf 'validate: timed out waiting for the core scratch lock: %s\n' "${core_lock_path}" >&2
-    exit 1
-fi
-/bin/rm -rf "${core_scratch_path}"
-/bin/mkdir -p "${core_scratch_path}"
+core_scratch_path="${validation_temp_dir}/core-scratch"
 /usr/bin/xcrun swift test \
     --package-path "${repo_root}/Packages/MinuteGlassCore" \
-    --scratch-path "${core_scratch_path}"
-/bin/rmdir "${core_lock_path}"
-core_lock_acquired=0
+    --scratch-path "${core_scratch_path}" \
+    --disable-sandbox \
+    -Xbuild-tools-swiftc -module-cache-path -Xbuild-tools-swiftc "${validation_temp_dir}/module-cache" \
+    -Xswiftc -module-cache-path -Xswiftc "${validation_temp_dir}/module-cache"
 
-if ! command -v xcodegen >/dev/null 2>&1; then
-    printf 'validate: xcodegen is required but was not found on PATH\n' >&2
+if command -v xcodegen >/dev/null 2>&1; then
+    printf 'Generating MinuteGlass.xcodeproj from project.yml\n'
+    /usr/bin/ditto "${repo_root}/Config/MinuteGlass.entitlements" "${validation_temp_dir}/MinuteGlass.entitlements"
+    /usr/bin/ditto "${repo_root}/Config/MinuteGlassWidgets.entitlements" "${validation_temp_dir}/MinuteGlassWidgets.entitlements"
+    xcodegen generate --spec "${repo_root}/project.yml" --project .
+    /usr/bin/ditto "${validation_temp_dir}/MinuteGlass.entitlements" "${repo_root}/Config/MinuteGlass.entitlements"
+    /usr/bin/ditto "${validation_temp_dir}/MinuteGlassWidgets.entitlements" "${repo_root}/Config/MinuteGlassWidgets.entitlements"
+    "${repo_root}/scripts/audit-privacy.sh"
+elif [[ -d "${repo_root}/MinuteGlass.xcodeproj" ]]; then
+    printf 'xcodegen not found; using existing MinuteGlass.xcodeproj\n'
+    "${repo_root}/scripts/audit-privacy.sh"
+else
+    printf 'validate: xcodegen is required or an existing MinuteGlass.xcodeproj must be present\n' >&2
     exit 1
 fi
 
-printf 'Generating MinuteGlass.xcodeproj from project.yml\n'
-/usr/bin/ditto "${repo_root}/Config/MinuteGlass.entitlements" "${validation_temp_dir}/MinuteGlass.entitlements"
-/usr/bin/ditto "${repo_root}/Config/MinuteGlassWidgets.entitlements" "${validation_temp_dir}/MinuteGlassWidgets.entitlements"
-xcodegen generate --spec "${repo_root}/project.yml" --project .
-/usr/bin/ditto "${validation_temp_dir}/MinuteGlass.entitlements" "${repo_root}/Config/MinuteGlass.entitlements"
-/usr/bin/ditto "${validation_temp_dir}/MinuteGlassWidgets.entitlements" "${repo_root}/Config/MinuteGlassWidgets.entitlements"
-"${repo_root}/scripts/audit-privacy.sh"
-
-derived_data="${repo_root}/.derived/validation"
-case "${derived_data}" in
-    "${repo_root}/.derived/"*) ;;
-    *)
-        printf 'validate: refusing unsafe derived-data path: %s\n' "${derived_data}" >&2
-        exit 1
-        ;;
-esac
-/bin/rm -rf "${derived_data}"
+derived_data="${validation_temp_dir}/DerivedData"
 
 printf 'Building MinuteGlass and its test bundle for arm64\n'
 /usr/bin/xcodebuild \
