@@ -1,0 +1,9 @@
+.DS_Store
+.build/
+.derived/
+DerivedData/
+MinuteGlass.xcodeproj/
+dist/
+*.xcuserstate
+xcuserdata/
+*.profraw
