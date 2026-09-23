@@ -16,8 +16,8 @@ Requirements:
 
 - macOS 14 or later;
 - Apple Silicon for the default build/test destination;
-- Xcode 27 beta, or a compatible Xcode explicitly selected with `MINUTEGLASS_DEVELOPER_DIR`;
-- XcodeGen available as `xcodegen`.
+- Xcode 27, or a compatible Xcode explicitly selected with `MINUTEGLASS_DEVELOPER_DIR`;
+- the checked-in `MinuteGlass.xcodeproj`; XcodeGen is optional for regeneration from `project.yml`.
 
 Validate the repository before and after a change:
 
@@ -31,7 +31,7 @@ Build the private local artifact only when package-level verification is useful:
 ./scripts/build-app.sh
 ```
 
-Generated Xcode projects, derived build output, and `dist/` artifacts must not be committed.
+Keep the shared Xcode project synchronized with `project.yml` when changing targets or build settings. Do not commit user-specific Xcode state, derived build output, or `dist/` artifacts.
 
 ## Scope a contribution
 

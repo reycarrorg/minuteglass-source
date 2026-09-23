@@ -42,8 +42,8 @@ The current product foundation covers:
 ## Requirements
 
 - macOS 14 or later.
-- Xcode 27 matching `project.yml`. The scripts prefer `/Applications/Xcode-beta.app/Contents/Developer` when present, then fall back to the selected developer directory. Set `MINUTEGLASS_DEVELOPER_DIR` for a specific installation.
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen) available as `xcodegen`.
+- Xcode 27 matching `project.yml`. Set `MINUTEGLASS_DEVELOPER_DIR` for a specific installation; otherwise the scripts use an installed Xcode or the selected developer directory.
+- The checked-in `MinuteGlass.xcodeproj` is used when XcodeGen is absent. [XcodeGen](https://github.com/yonaskolb/XcodeGen) is optional and regenerates the project from `project.yml` when installed.
 - An Apple Silicon Mac for the default `arm64` build and test destination.
 
 To use a different Xcode installation without changing the machine-wide selection, set the task-specific `MINUTEGLASS_DEVELOPER_DIR` variable:
@@ -65,10 +65,10 @@ The validation pass:
 1. checks property lists and JSON asset metadata;
 2. audits source, entitlements, and the privacy manifest;
 3. runs the standalone `MinuteGlassCore` tests;
-4. regenerates `MinuteGlass.xcodeproj` from `project.yml`;
+4. regenerates `MinuteGlass.xcodeproj` from `project.yml` if XcodeGen is installed, or uses the checked-in project;
 5. builds the app and widget for `arm64`, then runs the already-built app smoke-test bundle directly.
 
-The generated Xcode project and derived output are intentionally ignored by Git.
+The shared Xcode project is checked in; user-specific Xcode state and derived output are ignored by Git.
 
 ## Private local package
 
@@ -83,6 +83,8 @@ The script builds Release for `arm64`, signs nested code beginning with `MinuteG
 - `MinuteGlass-<version>-local-arm64.zip`
 - `MinuteGlass-<version>-local-arm64.dmg`
 - `SHA256SUMS`
+
+Use `./scripts/build-app.sh --no-dmg` when disk-image creation or mounting is unavailable; the script then verifies and checksums the ZIP only. These local packages are ad-hoc signed, not notarized public releases.
 
 An ad-hoc signature is suitable only for personal local testing. It has no trusted developer identity, notarization ticket, or public-distribution assurance. Gatekeeper may warn or reject it on another Mac, and App Group/widget behavior can depend on a valid development or distribution profile.
 
