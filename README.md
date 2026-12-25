@@ -12,6 +12,10 @@ At its simplest, MinuteGlass shows the minutes remaining until midnight. It can 
 > [!IMPORTANT]
 > MinuteGlass is an independent clean-room project. It is not affiliated with, endorsed by, or derived from the source code or assets of 1440. See [the clean-room policy](docs/CLEAN_ROOM.md).
 
+## Development and review
+
+[PR #1 — reproducible local macOS build](https://github.com/reycarrorg/minuteglass-source/pull/1) proposes a scrubbed checked-in Xcode project and local validation updates. It remains open and is not a released build. Validate source, widget/app metadata and privacy entitlements on an actual Apple Silicon Mac; public signing and notarization remain separate gates.
+
 ## Privacy at a glance
 
 - No account, analytics, advertising, telemetry, remote configuration, or uploaded crash reports.
