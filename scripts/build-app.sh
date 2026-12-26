@@ -80,6 +80,7 @@ export DEVELOPER_DIR="${developer_dir}"
 packaging_temp_dir="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/minuteglass-packaging.XXXXXX")"
 dmg_mount="${packaging_temp_dir}/dmg-mount"
 dmg_mounted=0
+incoming=""
 
 restore_packaging_state() {
     if (( dmg_mounted == 1 )); then
@@ -90,6 +91,9 @@ restore_packaging_state() {
     fi
     if [[ -f "${packaging_temp_dir}/MinuteGlassWidgets.entitlements" ]]; then
         /usr/bin/ditto "${packaging_temp_dir}/MinuteGlassWidgets.entitlements" "${repo_root}/Config/MinuteGlassWidgets.entitlements"
+    fi
+    if [[ -n "${incoming}" ]]; then
+        /bin/rm -rf "${incoming}"
     fi
     /bin/rm -rf "${packaging_temp_dir}"
 }
@@ -127,7 +131,12 @@ stage_root="${packaging_temp_dir}/dmg-root"
 signing_app="${packaging_temp_dir}/MinuteGlass.app"
 dist_dir="${MINUTEGLASS_OUTPUT_DIR:-${repo_root}/dist}"
 
+if [[ -L "${dist_dir}" || ( "${skip_dmg}" != 0 && "${skip_dmg}" != 1 ) ]]; then
+    printf 'build-app: expected an output directory and skip_dmg of 0 or 1\n' >&2
+    exit 1
+fi
 /bin/mkdir -p "${derived_data}" "${stage_root}" "${dist_dir}"
+dist_dir="$(cd "${dist_dir}" && pwd -P)"
 
 printf 'Building Release for arm64 with Xcode signing disabled\n'
 /usr/bin/xcodebuild \
@@ -163,25 +172,22 @@ if [[ -z "${version}" ]]; then
     version="0.0.0"
 fi
 
-packaged_app="${dist_dir}/MinuteGlass.app"
+if [[ ! "${version}" =~ ^[0-9][0-9a-zA-Z.+_-]*$ ]]; then
+    printf 'build-app: unsafe version for archive name\n' >&2
+    exit 1
+fi
+# Validate the actual build products before creating any widget resources.
+widget_contents="${built_app}/Contents/PlugIns/MinuteGlassWidgets.appex/Contents"
+if [[ ! -s "${widget_contents}/Info.plist" || ! -f "${widget_contents}/MacOS/MinuteGlassWidgets" || ! -x "${widget_contents}/MacOS/MinuteGlassWidgets" ]]; then
+    printf 'build-app: incomplete embedded widget: %s\n' "${widget_contents}" >&2
+    exit 1
+fi
+incoming="$(/usr/bin/mktemp -d "${dist_dir}/.incoming.XXXXXX")"
 zip_name="MinuteGlass-${version}-local-arm64.zip"
 dmg_name="MinuteGlass-${version}-local-arm64.dmg"
-zip_path="${dist_dir}/${zip_name}"
-dmg_path="${dist_dir}/${dmg_name}"
-checksum_path="${dist_dir}/SHA256SUMS"
+zip_path="${incoming}/${zip_name}"
+dmg_path="${incoming}/${dmg_name}"
 
-for exact_output in "${packaged_app}" "${zip_path}" "${dmg_path}" "${checksum_path}"; do
-    case "${exact_output}" in
-        "${dist_dir}/"*) ;;
-        *)
-            printf 'build-app: refusing unsafe output path: %s\n' "${exact_output}" >&2
-            exit 1
-            ;;
-    esac
-done
-
-/bin/rm -rf "${packaged_app}"
-/bin/rm -f "${zip_path}" "${dmg_path}" "${checksum_path}"
 /usr/bin/ditto "${built_app}" "${signing_app}"
 /bin/mkdir -p \
     "${signing_app}/Contents/Resources" \
@@ -258,24 +264,9 @@ if (( skip_dmg == 0 )); then
     /usr/bin/hdiutil detach -quiet "${dmg_mount}"
     dmg_mounted=0
 
-    (
-        cd "${dist_dir}"
-        /usr/bin/shasum -a 256 "${zip_name}" "${dmg_name}" >"${checksum_path}"
-    )
-
-    printf '\nPrivate local package complete:\n'
-    printf '  ZIP: %s\n' "${zip_path}"
-    printf '  DMG: %s\n' "${dmg_path}"
-    printf '  Checksums: %s\n' "${checksum_path}"
 else
     printf 'Skipping DMG creation (ZIP only)\n'
-    (
-        cd "${dist_dir}"
-        /usr/bin/shasum -a 256 "${zip_name}" >"${checksum_path}"
-    )
-
-    printf '\nPrivate local package complete:\n'
-    printf '  ZIP: %s\n' "${zip_path}"
-    printf '  Checksums: %s\n' "${checksum_path}"
 fi
+
+SKIP_DMG="${skip_dmg}" zsh "${script_dir}/publish-package.zsh" "${dist_dir}" "${incoming}" "${version}"
 printf '\nThese artifacts are ad-hoc signed and not notarized. They are not public releases.\n'
