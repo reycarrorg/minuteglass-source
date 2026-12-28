@@ -52,6 +52,8 @@ To use a different Xcode installation without changing the machine-wide selectio
 MINUTEGLASS_DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer" ./scripts/validate.sh
 ```
 
+The override above takes priority over Xcode beta. If neither is available, the scripts check for an existing directory in `DEVELOPER_DIR` before falling back to `xcode-select -p`.
+
 ## Build and test
 
 Run the full deterministic validation pass:
