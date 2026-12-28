@@ -2,7 +2,6 @@
 .build/
 .derived/
 DerivedData/
-MinuteGlass.xcodeproj/
 dist/
 *.xcuserstate
 xcuserdata/
