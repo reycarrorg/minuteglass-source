@@ -1,4 +1,25 @@
-# MinuteGlass
+<div align="center">
+  <h1>MinuteGlass</h1>
+  <p><strong>See how much time remains before midnight, a cutoff or your next commitment.</strong></p>
+  <p>macOS 14+ · Menu bar and widget · Public source export</p>
+  <p><a href="#first-countdown">First countdown</a> · <a href="#requirements">Requirements</a> · <a href="#build-and-test">Build and test</a> · <a href="#privacy-at-a-glance">Privacy</a> · <a href="#license">License</a></p>
+</div>
+
+## First countdown
+
+1. This checkout contains source only. Start with [requirements](#requirements). Validate the checkout and follow [private local packaging](#private-local-package) for a local app.
+2. Open the app and compare the menu-bar value with the minutes until local midnight. Try a cutoff one hour from now to see how it changes the countdown.
+3. Add a manual anchor to try a specific deadline without importing a calendar. Use a focus session when you want to track a duration instead.
+4. Compare the widget and menu bar after a preference change. If they disagree, check the signing profile and shared App Group before diagnosing the time calculation.
+
+### Follow a countdown through the code
+
+| Area | Where to look |
+| --- | --- |
+| Time calculations and core tests | [MinuteGlassCore](Packages/MinuteGlassCore) |
+| Menu-bar state and preferences | [App model](Sources/App/AppModel.swift) |
+| Widget updates | [Timeline provider](Sources/Widgets/MinuteGlassWidgetProvider.swift) |
+| Target configuration | [XcodeGen project](project.yml) |
 
 This public source export starts from the private development snapshot at
 `22927c6`. It contains no private Git history, signing team identifier, or
